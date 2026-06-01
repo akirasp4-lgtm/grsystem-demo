@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>GRシステム デモ</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, sans-serif;
+    background: linear-gradient(160deg, #fff7ed 0%, #ecfdf5 100%);
+    color: #1f2937; min-height: 100vh;
+  }
+  .wrap { max-width: 480px; margin: 0 auto; padding: 32px 20px 48px; }
+  .brand { text-align: center; margin-bottom: 6px; }
+  .brand .logo {
+    display: inline-block; font-weight: 800; font-size: 22px; letter-spacing: .5px;
+    background: linear-gradient(90deg, #f97316, #1D9E75); -webkit-background-clip: text;
+    background-clip: text; color: transparent;
+  }
+  h1 { font-size: 26px; margin: 8px 0 4px; text-align: center; }
+  .sub { text-align: center; color: #6b7280; font-size: 13px; margin-bottom: 4px; }
+  .demo-badge {
+    display: block; width: fit-content; margin: 12px auto 28px; padding: 5px 14px;
+    background: #fff7ed; border: 1px solid #fdba74; color: #c2410c;
+    border-radius: 999px; font-size: 12px; font-weight: 600;
+  }
+  .cards { display: flex; flex-direction: column; gap: 14px; }
+  .card {
+    display: flex; align-items: center; gap: 16px; padding: 20px;
+    background: #fff; border-radius: 18px; text-decoration: none; color: inherit;
+    box-shadow: 0 4px 16px rgba(0,0,0,.06); border: 1px solid #f1f5f9;
+    transition: transform .12s ease, box-shadow .12s ease;
+  }
+  .card:active { transform: scale(.98); }
+  .card.live:hover { box-shadow: 0 8px 24px rgba(0,0,0,.10); }
+  .card .ico {
+    width: 54px; height: 54px; flex: 0 0 54px; border-radius: 14px;
+    display: grid; place-items: center; font-size: 28px;
+  }
+  .card .ico.sched { background: #ecfdf5; }
+  .card .ico.exp   { background: #fff7ed; }
+  .card .ico.veh   { background: #eff6ff; }
+  .card .body { flex: 1; min-width: 0; }
+  .card .ttl { font-weight: 700; font-size: 17px; }
+  .card .dsc { color: #6b7280; font-size: 12px; margin-top: 3px; }
+  .card .arrow { color: #cbd5e1; font-size: 22px; }
+  .card.soon { opacity: .62; }
+  .pill {
+    font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 999px;
+    margin-left: 8px; vertical-align: middle;
+  }
+  .pill.on  { background: #1D9E75; color: #fff; }
+  .pill.off { background: #e5e7eb; color: #6b7280; }
+  .foot { text-align: center; color: #9ca3af; font-size: 11px; margin-top: 32px; line-height: 1.7; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="brand"><span class="logo">GR SYSTEM</span></div>
+  <h1>業務、これ全部スマホで。</h1>
+  <p class="sub">現場も事務も、ひとつにまとめる業務プラットフォーム</p>
+  <span class="demo-badge">営業デモ用・サンプルデータで動いています</span>
+
+  <div class="cards">
+    <a class="card live" href="schedule/">
+      <div class="ico sched">📅</div>
+      <div class="body">
+        <div class="ttl">予定管理<span class="pill on">体験できます</span></div>
+        <div class="dsc">社用車の車検・点検・現場予定をカレンダーで。タップ・スワイプで操作。</div>
+      </div>
+      <div class="arrow">›</div>
+    </a>
+
+    <div class="card soon">
+      <div class="ico exp">💰</div>
+      <div class="body">
+        <div class="ttl">経費精算<span class="pill off">準備中</span></div>
+        <div class="dsc">レシートを撮影 → 自動で入力。次のデモ更新で追加予定。</div>
+      </div>
+      <div class="arrow">›</div>
+    </div>
+
+    <div class="card soon">
+      <div class="ico veh">🚗</div>
+      <div class="body">
+        <div class="ttl">車両管理（LINE）<span class="pill off">LINEで体験</span></div>
+        <div class="dsc">車検証を送るだけで自動登録。LINE「GRシステムデモ」を友だち追加して体験。</div>
+      </div>
+      <div class="arrow">›</div>
+    </div>
+  </div>
+
+  <p class="foot">
+    ※ これはデモ用のショーケースです。表示データはすべてサンプル（架空の「デモ建設株式会社」）で、<br>
+    実在の情報ではありません。データはお使いの端末内のみで動作します。
+  </p>
+</div>
+</body>
+</html>

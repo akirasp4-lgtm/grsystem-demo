@@ -1,0 +1,8 @@
+# OS / editor
+.DS_Store
+Thumbs.db
+*.log
+
+# clasp（このリポはGAS連携しないが、念のため鍵類を除外）
+.clasp.json
+.clasprc.json

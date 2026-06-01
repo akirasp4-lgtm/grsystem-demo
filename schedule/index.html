@@ -1,0 +1,1207 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1D9E75">
+<title>予定管理｜GRシステム デモ</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<!-- iOS Safari スタンドアロン起動用 -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="GR予定(デモ)">
+<style>
+  *,*::before,*::after { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Hiragino Sans', 'Yu Gothic', sans-serif; background: #f2f2f7; color: #1a1a1a; -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }
+  body { padding-bottom: env(safe-area-inset-bottom); }
+
+  /* ===== ヘッダ (iPhone notch 対応) ===== */
+  header { background: #1D9E75; color: #fff; padding: 12px 16px; padding-top: calc(12px + env(safe-area-inset-top)); display: flex; align-items: center; justify-content: space-between; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+  header h1 { margin: 0; font-size: 17px; }
+
+  /* ===== カレンダー ===== */
+  .cal-nav { display: flex; align-items: center; justify-content: center; gap: 16px; padding: 12px; background: #fff; border-bottom: 1px solid #e5e5e5; }
+  .cal-nav button { background: #fff; border: 1px solid #1D9E75; color: #1D9E75; padding: 6px 12px; border-radius: 8px; font-size: 14px; cursor: pointer; }
+  .cal-nav .label { font-weight: 700; font-size: 16px; min-width: 120px; text-align: center; }
+
+  .calendar { display: grid; grid-template-columns: repeat(7, 1fr); background: #fff; gap: 1px; }
+  .cal-header { background: #1D9E75; color: #fff; padding: 8px 4px; text-align: center; font-size: 12px; font-weight: 600; }
+  .cal-header.sat { background: #3B82F6; }
+  .cal-header.sun { background: #E8384F; }
+  .cal-cell { background: #fafafa; min-height: 72px; padding: 4px; font-size: 11px; cursor: pointer; position: relative; }
+  .cal-cell .date { font-weight: 600; }
+  .cal-cell.other-month { background: #f0f0f0; color: #999; }
+  .cal-cell.today { background: #fff8d0; border: 1px solid #d4a017; }
+  .cal-cell.sat { color: #3B82F6; }
+  .cal-cell.sun { color: #E8384F; }
+  .cal-chip { background: #1D9E75; color: #fff; font-size: 9px; padding: 1px 4px; border-radius: 3px; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cal-chip.workType-顧客対応 { background: #3B82F6; }
+  .cal-chip.workType-整備修理 { background: #d97706; }
+  .cal-chip.workType-仕入販売 { background: #6366f1; }
+  .cal-chip.workType-加盟外注 { background: #14b8a6; }
+  .cal-chip.workType-その他   { background: #6b7280; }
+  .cal-chip.cancelled { opacity: 0.4; text-decoration: line-through; }
+  .cal-more { font-size: 9px; color: #888; margin-top: 2px; }
+
+  /* ===== 今日リスト ===== */
+  .today-section { background: #fff; padding: 12px 16px; margin-top: 8px; }
+  .today-title { font-weight: 700; color: #1D9E75; margin-bottom: 8px; }
+  .list-item { display: flex; gap: 8px; padding: 8px; border-left: 3px solid #1D9E75; background: #f9f9f9; margin-bottom: 6px; cursor: pointer; border-radius: 4px; font-size: 13px; }
+  .list-item.workType-顧客対応 { border-color: #3B82F6; }
+  .list-item.workType-整備修理 { border-color: #d97706; }
+  .list-item.workType-仕入販売 { border-color: #6366f1; }
+  .list-item.workType-加盟外注 { border-color: #14b8a6; }
+  .list-item .time { font-weight: 700; min-width: 50px; }
+  .list-item.cancelled { opacity: 0.5; text-decoration: line-through; }
+
+  /* ===== フローティング追加ボタン ===== */
+  .fab { position: fixed; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); width: 56px; height: 56px; border-radius: 50%; background: #1D9E75; color: #fff; border: none; font-size: 28px; cursor: pointer; box-shadow: 0 4px 12px rgba(29,158,117,0.4); z-index: 100; }
+
+  /* ===== モーダル ===== */
+  .modal-bg { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 200; padding: 0; align-items: flex-end; justify-content: center; }
+  .modal-bg.active { display: flex; }
+  .modal { background: #fff; width: 100%; max-width: 600px; border-radius: 20px 20px 0 0; padding: 16px; max-height: 90vh; overflow-y: auto; padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
+  .modal h2 { margin: 0 0 12px; font-size: 18px; }
+  .modal .field { margin-bottom: 12px; }
+  .modal label { display: block; font-size: 12px; color: #666; margin-bottom: 4px; font-weight: 600; }
+  .modal input, .modal select, .modal textarea { width: 100%; font-size: 16px; padding: 10px; min-height: 46px; border: 1px solid #d1d1d6; border-radius: 8px; background: #fff; }
+  .modal textarea { min-height: 80px; }
+  .modal .row { display: flex; gap: 8px; }
+  .modal .row > * { flex: 1; }
+  .modal .actions { display: flex; gap: 8px; margin-top: 16px; }
+  .modal .btn { flex: 1; padding: 12px; font-size: 15px; border-radius: 10px; border: none; cursor: pointer; min-height: 46px; }
+  .modal .btn-primary { background: #1D9E75; color: #fff; }
+  .modal .btn-secondary { background: #e5e5e5; color: #333; }
+  .modal .btn-danger { background: #E8384F; color: #fff; }
+  .modal .locked { opacity: 0.45; pointer-events: none; cursor: not-allowed; }
+
+  /* ===== Chip 群（作業区分・車両） ===== */
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { background: #fff; color: #1D9E75; border: 1px solid #A7F3D0; padding: 6px 12px; border-radius: 20px; font-size: 13px; cursor: pointer; user-select: none; }
+  .chip.selected { background: #1D9E75; color: #fff; border-color: #1D9E75; box-shadow: 0 2px 4px rgba(29,158,117,0.3); }
+  .chip.used { background: #f0f0f0; color: #999; cursor: not-allowed; opacity: 0.7; }
+
+  /* ===== 日別モーダル ===== */
+  .day-list-item { display: flex; gap: 10px; padding: 12px 10px; border-left: 4px solid #1D9E75; background: #fafafa; margin-bottom: 8px; border-radius: 6px; font-size: 14px; cursor: pointer; align-items: center; }
+  .day-list-item.workType-顧客対応 { border-color: #3B82F6; }
+  .day-list-item.workType-整備修理 { border-color: #d97706; }
+  .day-list-item.workType-仕入販売 { border-color: #6366f1; }
+  .day-list-item.workType-加盟外注 { border-color: #14b8a6; }
+  .day-list-item.workType-その他   { border-color: #6b7280; }
+  .day-list-item.cancelled { opacity: 0.5; text-decoration: line-through; }
+  .day-list-item .time { font-weight: 700; min-width: 56px; color: #1D9E75; }
+  .day-list-item .meta { flex: 1; line-height: 1.4; }
+  .day-list-item .meta .wt { font-size: 11px; color: #888; }
+  .day-list-item .chev { color: #ccc; font-size: 16px; }
+  .day-empty { color: #888; font-size: 13px; padding: 24px 8px; text-align: center; }
+  .swipe-hint { font-size: 11px; color: #aaa; text-align: center; margin-top: 8px; }
+
+  /* ===== 詳細フルスクリーン ===== */
+  .detail-fullscreen { display: none; position: fixed; inset: 0; background: #f2f2f7; z-index: 300; flex-direction: column; }
+  .detail-fullscreen.active { display: flex; }
+  .detail-fs-header { background: #1D9E75; color: #fff; padding: 14px 16px; padding-top: calc(14px + env(safe-area-inset-top)); display: flex; align-items: center; gap: 10px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+  .detail-fs-header .back-btn { background: transparent; border: none; color: #fff; font-size: 22px; cursor: pointer; padding: 0 4px; }
+  .detail-fs-header .title { flex: 1; font-weight: 700; font-size: 16px; }
+  .detail-fs-body { flex: 1; overflow-y: auto; padding: 20px 16px 100px; -webkit-overflow-scrolling: touch; }
+  .detail-row { background: #fff; padding: 12px 14px; border-radius: 10px; margin-bottom: 8px; }
+  .detail-row .label { font-size: 11px; color: #888; margin-bottom: 4px; font-weight: 600; }
+  .detail-row .value { font-size: 15px; color: #1a1a1a; word-break: break-word; }
+  .detail-row .value.empty { color: #ccc; font-style: italic; }
+  .badge { display: inline-block; padding: 3px 10px; border-radius: 12px; font-size: 12px; font-weight: 700; color: #fff; }
+  .badge.workType-顧客対応 { background: #3B82F6; }
+  .badge.workType-整備修理 { background: #d97706; }
+  .badge.workType-仕入販売 { background: #6366f1; }
+  .badge.workType-加盟外注 { background: #14b8a6; }
+  .badge.workType-その他   { background: #6b7280; }
+  .badge.status-予約 { background: #6b7280; }
+  .badge.status-作業中 { background: #d97706; }
+  .badge.status-完了 { background: #1D9E75; }
+  .badge.status-キャンセル { background: #E8384F; }
+  .detail-fs-actions { position: fixed; bottom: 0; left: 0; right: 0; background: #fff; padding: 12px; padding-bottom: calc(12px + env(safe-area-inset-bottom)); display: flex; gap: 8px; box-shadow: 0 -2px 8px rgba(0,0,0,0.08); z-index: 301; }
+  .detail-fs-actions .btn { flex: 1; padding: 12px; border-radius: 10px; border: none; font-size: 15px; font-weight: 600; cursor: pointer; min-height: 46px; }
+  .detail-fs-actions .btn-primary { background: #1D9E75; color: #fff; }
+  .detail-fs-actions .btn-danger { background: #E8384F; color: #fff; }
+
+  /* ===== Pull to refresh インジケーター ===== */
+  .ptr-indicator { position: fixed; top: calc(env(safe-area-inset-top) + 8px); left: 50%; transform: translate(-50%, -100%); background: rgba(29,158,117,0.95); color: #fff; padding: 8px 18px; border-radius: 20px; font-size: 13px; font-weight: 600; z-index: 250; box-shadow: 0 2px 8px rgba(0,0,0,0.15); transition: transform 0.2s ease, opacity 0.2s ease; opacity: 0; pointer-events: none; white-space: nowrap; }
+  .ptr-indicator.show { transform: translate(-50%, 0); opacity: 1; }
+
+  /* ===== chip / list-item タップフィードバック ===== */
+  .cal-cell:active { background: #eef9f3; }
+  .list-item:active, .day-list-item:active { background: #eef9f3; }
+
+  /* ===== ローディングオーバーレイ ===== */
+  .app-loading { position: fixed; inset: 0; background: #f2f2f7; z-index: 400; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; }
+  .app-loading.hidden { display: none; }
+  .app-loading .spinner { width: 40px; height: 40px; border: 3px solid #d4eee5; border-top-color: #1D9E75; border-radius: 50%; animation: spin 0.9s linear infinite; }
+  .app-loading .text { color: #1D9E75; font-size: 14px; font-weight: 600; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ===== install banner ===== */
+  .install-banner { position: fixed; bottom: 80px; left: 16px; right: 16px; background: #fff; padding: 12px; border-radius: 10px; box-shadow: 0 4px 16px rgba(0,0,0,0.2); display: none; z-index: 150; }
+  .install-banner.active { display: block; }
+
+  /* ===== レスポンシブ: PC ===== */
+  @media (min-width: 1024px) {
+    .calendar { max-width: 1000px; margin: 0 auto; }
+    .cal-cell { min-height: 120px; }
+    .today-section { max-width: 1000px; margin: 8px auto 0; }
+  }
+
+  /* ===== レスポンシブ: モバイル特有 ===== */
+  @media (max-width: 600px) {
+    .cal-cell { min-height: 60px; font-size: 10px; }
+    .cal-chip { font-size: 8px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- 起動時オーバーレイ (loadData 完了 or タイムアウトで非表示) -->
+<div class="app-loading" id="app-loading">
+  <div class="spinner"></div>
+  <div class="text">読み込み中...</div>
+</div>
+
+<!-- Pull-to-refresh インジケーター -->
+<div class="ptr-indicator" id="ptr-indicator">↓ 引き下げて更新</div>
+
+<header>
+  <h1>🚗 予定管理</h1>
+  <button id="refresh-btn" style="background:transparent;border:1px solid rgba(255,255,255,0.4);color:#fff;padding:4px 10px;border-radius:6px;font-size:12px;cursor:pointer">⟳ 更新</button>
+</header>
+
+<div class="cal-nav">
+  <button id="prev-month">◀</button>
+  <div class="label" id="month-label">— 年 — 月</div>
+  <button id="next-month">▶</button>
+</div>
+
+<div class="calendar" id="calendar"></div>
+
+<div class="today-section">
+  <div class="today-title" id="today-title">📅 今日 ——</div>
+  <div id="today-list"></div>
+</div>
+
+<button class="fab" id="open-add-modal">＋</button>
+
+<!-- 予定追加・編集モーダル -->
+<div class="modal-bg" id="schedule-modal-bg">
+  <div class="modal">
+    <h2 id="modal-title">予定を追加</h2>
+
+    <div class="field">
+      <label>作業区分 <span style="color:#E8384F">*</span></label>
+      <div class="chips" id="worktype-chips">
+        <div class="chip" data-worktype="顧客対応">顧客対応</div>
+        <div class="chip" data-worktype="整備修理">整備修理</div>
+        <div class="chip" data-worktype="仕入販売">仕入販売</div>
+        <div class="chip" data-worktype="加盟外注">加盟外注</div>
+        <div class="chip" data-worktype="その他">その他</div>
+      </div>
+      <input type="hidden" id="form-worktype" value="">
+    </div>
+
+    <div id="locked-fields" class="locked">
+      <div class="row">
+        <div class="field">
+          <label>日付 <span style="color:#E8384F">*</span></label>
+          <input type="date" id="form-date">
+        </div>
+        <div class="field">
+          <label>開始時刻 <span style="color:#E8384F">*</span></label>
+          <input type="time" id="form-time-start" value="09:00">
+        </div>
+      </div>
+
+      <div class="field">
+        <label>担当スタッフ</label>
+        <select id="form-staff"></select>
+      </div>
+
+      <div class="field">
+        <label>車両</label>
+        <select id="form-vehicle"></select>
+      </div>
+
+      <div class="field">
+        <label>場所・行先</label>
+        <input type="text" id="form-place" placeholder="例: 進栄自動車 / 横浜倉庫">
+      </div>
+
+      <div class="field">
+        <label>メモ</label>
+        <textarea id="form-memo" placeholder="任意"></textarea>
+      </div>
+
+      <div class="field" id="status-field" style="display:none">
+        <label>状態</label>
+        <div class="chips" id="status-chips">
+          <div class="chip" data-status="予約">予約</div>
+          <div class="chip" data-status="作業中">作業中</div>
+          <div class="chip" data-status="完了">完了</div>
+        </div>
+        <input type="hidden" id="form-status" value="予約">
+      </div>
+    </div>
+
+    <div class="actions">
+      <button class="btn btn-secondary" id="cancel-btn">キャンセル</button>
+      <button class="btn btn-danger" id="delete-btn" style="display:none">削除</button>
+      <button class="btn btn-primary" id="submit-btn">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- 日別モーダル (date タップで開く) -->
+<div class="modal-bg" id="cal-day-modal">
+  <div class="modal">
+    <h2 id="cal-day-title">— 月 — 日</h2>
+    <div id="cal-day-list"></div>
+    <div class="swipe-hint">← 翌日 / 前日 → スワイプ可</div>
+    <div class="actions">
+      <button class="btn btn-secondary" id="cal-day-close">閉じる</button>
+      <button class="btn btn-primary" id="cal-day-add">＋ この日に予定追加</button>
+    </div>
+  </div>
+</div>
+
+<!-- 予定詳細フルスクリーン -->
+<div class="detail-fullscreen" id="cal-detail-modal">
+  <div class="detail-fs-header">
+    <button class="back-btn" id="cal-detail-back">←</button>
+    <div class="title" id="cal-detail-title">予定詳細</div>
+  </div>
+  <div class="detail-fs-body" id="cal-detail-body"></div>
+  <div class="detail-fs-actions">
+    <button class="btn btn-danger" id="cal-detail-delete">削除</button>
+    <button class="btn btn-primary" id="cal-detail-edit">編集</button>
+  </div>
+</div>
+
+<!-- インストール案内バナー -->
+<div class="install-banner" id="install-banner">
+  <div style="font-size:13px;margin-bottom:6px;font-weight:600">📱 ホーム画面に追加</div>
+  <div style="font-size:11px;color:#666;margin-bottom:8px">アプリのように使えるようになります</div>
+  <div style="display:flex;gap:6px">
+    <button class="btn btn-secondary" id="install-dismiss" style="font-size:12px;padding:6px">あとで</button>
+    <button class="btn btn-primary" id="install-accept" style="font-size:12px;padding:6px">追加する</button>
+  </div>
+</div>
+
+<script>
+// ====== Config ======
+// ★DEMO版: バックエンド(GAS)は使わない。postToGas をローカルのデモデータ応答に差し替えてある。
+//   営業デモ用に「予定がスマホで回る」様子を見せる見せ場。追加/編集/削除はメモリ上で動作し、リロードで初期状態に戻る。
+//   本番 gr-car-schedule をコピーして作成（本番には一切影響しない）。
+const GAS_URL = '';
+// 本番ではトークン入力を求めるが、デモでは不要なのでダミーを入れてプロンプトをスキップ
+try { localStorage.setItem('SCHEDULE_TOKEN', 'demo'); } catch (e) {}
+
+// ====== State ======
+const state = {
+  schedules: [],
+  vehicles: [],
+  staffs: [],
+  currentDate: new Date(),
+  todayStr: '',
+  selectedScheduleId: null,
+  selectedCalDate: null,    // 日別モーダル中の日付 (yyyy-MM-dd)
+  selectedDetailId: null,   // 詳細フルスクリーン中の予定ID
+};
+
+// ====== Utils ======
+function pad2(n) { return String(n).padStart(2, '0'); }
+function toDateStr(d) { return d.getFullYear() + '-' + pad2(d.getMonth()+1) + '-' + pad2(d.getDate()); }
+function toTimeStr(d) { return pad2(d.getHours()) + ':' + pad2(d.getMinutes()); }
+
+// HTML エスケープ (XSS 対策: 車両名・メモ・氏名などスプシ由来データを innerHTML に挿入する箇所で使う)
+function escapeHtml(v) {
+  if (v === null || v === undefined) return '';
+  return String(v)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+// ====== Calendar rendering ======
+function renderCalendar() {
+  const year = state.currentDate.getFullYear();
+  const month = state.currentDate.getMonth();
+  document.getElementById('month-label').textContent = year + '年 ' + (month+1) + '月';
+
+  const cal = document.getElementById('calendar');
+  cal.innerHTML = '';
+
+  // ヘッダ
+  ['月','火','水','木','金','土','日'].forEach((label, idx) => {
+    const h = document.createElement('div');
+    h.className = 'cal-header';
+    if (idx === 5) h.classList.add('sat');
+    if (idx === 6) h.classList.add('sun');
+    h.textContent = label;
+    cal.appendChild(h);
+  });
+
+  // 1 日の曜日（月=0 始まりへ変換）
+  const firstDay = (new Date(year, month, 1).getDay() + 6) % 7;
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const prevMonthDays = new Date(year, month, 0).getDate();
+
+  // 前月の埋め込み
+  for (let i = firstDay - 1; i >= 0; i--) {
+    const d = prevMonthDays - i;
+    const cell = document.createElement('div');
+    cell.className = 'cal-cell other-month';
+    cell.innerHTML = `<div class="date">${d}</div>`;
+    cal.appendChild(cell);
+  }
+
+  // 当月
+  for (let d = 1; d <= daysInMonth; d++) {
+    const dateObj = new Date(year, month, d);
+    const dow = (dateObj.getDay() + 6) % 7;
+    const dateStr = toDateStr(dateObj);
+
+    const cell = document.createElement('div');
+    cell.className = 'cal-cell';
+    if (dow === 5) cell.classList.add('sat');
+    if (dow === 6) cell.classList.add('sun');
+    if (dateStr === state.todayStr) cell.classList.add('today');
+
+    let html = `<div class="date">${d}</div>`;
+
+    // この日の予定 chip
+    const daySchedules = state.schedules.filter(s => {
+      const ds = s['開始日時'] ? s['開始日時'].substring(0, 10) : '';
+      return ds === dateStr;
+    });
+
+    const MAX_SHOW = 3;
+    daySchedules.slice(0, MAX_SHOW).forEach(s => {
+      const wt = s['作業区分'] || 'その他';
+      const cancelled = String(s['状態'] || '').trim() === 'キャンセル';
+      const label = (s['車両名'] || s['メモ'] || wt).substring(0, 8);
+      html += `<div class="cal-chip workType-${escapeHtml(wt)}${cancelled ? ' cancelled' : ''}" data-id="${escapeHtml(s['予定ID'])}">${escapeHtml(label)}</div>`;
+    });
+    if (daySchedules.length > MAX_SHOW) {
+      html += `<div class="cal-more">+${daySchedules.length - MAX_SHOW}</div>`;
+    }
+
+    cell.innerHTML = html;
+    // セル全体タップで日別モーダルを開く (chip 含む)
+    cell.addEventListener('click', () => openCalDay(dateStr));
+    cal.appendChild(cell);
+  }
+
+  // 次月の埋め込み
+  const totalCells = firstDay + daysInMonth;
+  const trailing = (7 - totalCells % 7) % 7;
+  for (let i = 1; i <= trailing; i++) {
+    const cell = document.createElement('div');
+    cell.className = 'cal-cell other-month';
+    cell.innerHTML = `<div class="date">${i}</div>`;
+    cal.appendChild(cell);
+  }
+}
+
+// ====== 日別モーダル ======
+function openCalDay(dateStr) {
+  state.selectedCalDate = dateStr;
+  renderCalDay();
+  document.getElementById('cal-day-modal').classList.add('active');
+  hapticTap();
+}
+function closeCalDay() {
+  document.getElementById('cal-day-modal').classList.remove('active');
+  state.selectedCalDate = null;
+}
+function renderCalDay() {
+  const dateStr = state.selectedCalDate;
+  if (!dateStr) return;
+  // 不正な日付文字列を防御
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
+    document.getElementById('cal-day-title').textContent = '⚠ 日付エラー';
+    document.getElementById('cal-day-list').innerHTML =
+      '<div class="day-empty">日付の形式が正しくありません</div>';
+    return;
+  }
+  const [y, m, d] = dateStr.split('-').map(Number);
+  const dayObj = new Date(y, m - 1, d);
+  if (isNaN(dayObj.getTime())) {
+    document.getElementById('cal-day-title').textContent = '⚠ 日付エラー';
+    document.getElementById('cal-day-list').innerHTML =
+      '<div class="day-empty">日付の解析に失敗しました</div>';
+    return;
+  }
+  const dow = '日月火水木金土'[dayObj.getDay()];
+  document.getElementById('cal-day-title').textContent = `📅 ${m}月${d}日 (${dow})`;
+
+  const list = document.getElementById('cal-day-list');
+  const items = state.schedules
+    .filter(s => (s['開始日時'] || '').substring(0, 10) === dateStr)
+    .sort((a, b) => (a['開始日時'] || '').localeCompare(b['開始日時'] || ''));
+
+  if (items.length === 0) {
+    list.innerHTML = '<div class="day-empty">この日の予定はありません</div>';
+    return;
+  }
+
+  list.innerHTML = items.map(s => {
+    const time = (s['開始日時'] || '').substring(11, 16) || '--:--';
+    const wt = s['作業区分'] || 'その他';
+    const cancelled = String(s['状態'] || '').trim() === 'キャンセル';
+    const lines = [];
+    if (s['車両名']) lines.push(s['車両名']);
+    if (s['担当スタッフ']) lines.push('担当: ' + s['担当スタッフ']);
+    if (s['場所・行先']) lines.push(s['場所・行先']);
+    if (s['メモ']) lines.push(s['メモ']);
+    const main = lines[0] || wt;
+    const sub = lines.slice(1).join(' / ') || wt;
+    return `<div class="day-list-item workType-${escapeHtml(wt)}${cancelled ? ' cancelled' : ''}" data-id="${escapeHtml(s['予定ID'])}">
+      <span class="time">${escapeHtml(time)}</span>
+      <span class="meta">
+        <div>${escapeHtml(main)}</div>
+        <div class="wt">${escapeHtml(sub)}</div>
+      </span>
+      <span class="chev">›</span>
+    </div>`;
+  }).join('');
+
+  list.querySelectorAll('.day-list-item').forEach(el => {
+    el.addEventListener('click', () => openCalDetail(el.dataset.id));
+  });
+}
+function shiftCalDay(delta) {
+  if (!state.selectedCalDate) return;
+  const [y, m, d] = state.selectedCalDate.split('-').map(Number);
+  const dt = new Date(y, m - 1, d + delta);
+  openCalDay(toDateStr(dt));
+}
+
+// ====== 詳細フルスクリーン ======
+function openCalDetail(scheduleId) {
+  state.selectedDetailId = scheduleId;
+  renderCalDetail();
+  document.getElementById('cal-detail-modal').classList.add('active');
+  hapticTap();
+}
+function closeCalDetail() {
+  document.getElementById('cal-detail-modal').classList.remove('active');
+  state.selectedDetailId = null;
+}
+function renderCalDetail() {
+  const id = state.selectedDetailId;
+  if (!id) return;
+  const s = state.schedules.find(x => x['予定ID'] === id);
+  if (!s) {
+    document.getElementById('cal-detail-body').innerHTML =
+      '<div class="day-empty">予定が見つかりません</div>';
+    document.getElementById('cal-detail-title').textContent = '予定なし';
+    // 予定が無い時はボタン操作不可にする (state が古い時の誤動作防止)
+    const delBtn = document.getElementById('cal-detail-delete');
+    const editBtn = document.getElementById('cal-detail-edit');
+    delBtn.disabled = true; delBtn.style.opacity = '0.5';
+    editBtn.disabled = true; editBtn.style.opacity = '0.5';
+    return;
+  }
+  // 通常時はボタンを有効化
+  document.getElementById('cal-detail-edit').disabled = false;
+  document.getElementById('cal-detail-edit').style.opacity = '1';
+  const dt = s['開始日時'] || '';
+  const date = dt.substring(0, 10);
+  const time = dt.substring(11, 16);
+  const [y, m, d] = (date || '----').split('-');
+  const wt = s['作業区分'] || 'その他';
+  const st = String(s['状態'] || '予約').trim();
+
+  document.getElementById('cal-detail-title').textContent = `${m || '?'}月${d || '?'}日 ${time || '--:--'}`;
+
+  // ラベルとデータを完全分離。html フィールドはサニタイズ済の安全な HTML (workType/status の白リスト) のみ。
+  const rows = [
+    { label: '日時', value: `${y}年${m}月${d}日 ${time || '--:--'}` },
+    { label: '作業区分', html: `<span class="badge workType-${escapeHtml(wt)}">${escapeHtml(wt)}</span>` },
+    { label: '状態',     html: `<span class="badge status-${escapeHtml(st)}">${escapeHtml(st)}</span>` },
+    { label: '担当スタッフ', value: s['担当スタッフ'] || '' },
+    { label: '車両',     value: s['車両名'] ? `${s['車両名']}${s['ナンバー'] ? ' (' + s['ナンバー'] + ')' : ''}` : '' },
+    { label: '場所・行先', value: s['場所・行先'] || '' },
+    { label: 'メモ',     value: s['メモ'] || '' },
+    { label: '登録元',   value: s['ソース'] || s['source'] || '' },
+    { label: '予定ID',   value: s['予定ID'] || '' }
+  ];
+  document.getElementById('cal-detail-body').innerHTML = rows.map(r => {
+    let inner;
+    if (r.html) {
+      inner = `<div class="value">${r.html}</div>`;
+    } else if (r.value) {
+      inner = `<div class="value">${escapeHtml(r.value)}</div>`;
+    } else {
+      inner = `<div class="value empty">—</div>`;
+    }
+    return `<div class="detail-row">
+      <div class="label">${escapeHtml(r.label)}</div>
+      ${inner}
+    </div>`;
+  }).join('');
+
+  // 削除ボタンの状態によって表示変更
+  const delBtn = document.getElementById('cal-detail-delete');
+  if (st === 'キャンセル') {
+    delBtn.textContent = 'キャンセル済';
+    delBtn.disabled = true;
+    delBtn.style.opacity = '0.5';
+  } else {
+    delBtn.textContent = '削除';
+    delBtn.disabled = false;
+    delBtn.style.opacity = '1';
+  }
+}
+function shiftCalDetail(delta) {
+  // 同じ日内で前後の予定にスワイプ
+  if (!state.selectedDetailId) return;
+  const cur = state.schedules.find(x => x['予定ID'] === state.selectedDetailId);
+  if (!cur) return;
+  const dateStr = (cur['開始日時'] || '').substring(0, 10);
+  const sameDay = state.schedules
+    .filter(s => (s['開始日時'] || '').substring(0, 10) === dateStr)
+    .sort((a, b) => (a['開始日時'] || '').localeCompare(b['開始日時'] || ''));
+  const idx = sameDay.findIndex(x => x['予定ID'] === state.selectedDetailId);
+  if (idx < 0) return;
+  const next = sameDay[idx + delta];
+  if (next) {
+    openCalDetail(next['予定ID']);
+  }
+}
+
+// ====== 横スワイプ汎用ハンドラ ======
+function attachSwipe(el, onLeft, onRight, scrollableEl) {
+  if (!el) return;
+  let startX = 0, startY = 0, active = false, startScrollLeft = 0;
+  el.addEventListener('touchstart', e => {
+    if (e.touches.length !== 1) { active = false; return; }
+    startX = e.touches[0].clientX;
+    startY = e.touches[0].clientY;
+    startScrollLeft = scrollableEl ? scrollableEl.scrollLeft : 0;
+    active = true;
+  }, { passive: true });
+  el.addEventListener('touchend', e => {
+    if (!active || !e.changedTouches.length) return;
+    const dx = e.changedTouches[0].clientX - startX;
+    const dy = e.changedTouches[0].clientY - startY;
+    const scrolled = scrollableEl ? (scrollableEl.scrollLeft !== startScrollLeft) : false;
+    if (!scrolled && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+      if (dx < 0) onLeft && onLeft();
+      else onRight && onRight();
+    }
+    active = false;
+  }, { passive: true });
+}
+
+function initCalSwipe() {
+  // カレンダー: 左→翌月、右→前月
+  attachSwipe(document.getElementById('calendar'),
+    () => { state.currentDate.setMonth(state.currentDate.getMonth() + 1); renderCalendar(); hapticTap(); },
+    () => { state.currentDate.setMonth(state.currentDate.getMonth() - 1); renderCalendar(); hapticTap(); }
+  );
+  // 日別モーダル: 左→翌日、右→前日
+  attachSwipe(document.getElementById('cal-day-modal'),
+    () => shiftCalDay(1),
+    () => shiftCalDay(-1)
+  );
+  // 詳細フルスクリーン: 左→次の予定、右→閉じる
+  attachSwipe(document.getElementById('cal-detail-modal'),
+    () => shiftCalDetail(1),
+    () => closeCalDetail()
+  );
+}
+
+// ====== Month navigation ======
+document.getElementById('prev-month').addEventListener('click', () => {
+  state.currentDate.setMonth(state.currentDate.getMonth() - 1);
+  renderCalendar();
+});
+document.getElementById('next-month').addEventListener('click', () => {
+  state.currentDate.setMonth(state.currentDate.getMonth() + 1);
+  renderCalendar();
+});
+
+// ====== Today list ======
+function renderTodayList() {
+  const list = document.getElementById('today-list');
+  const title = document.getElementById('today-title');
+  const today = new Date();
+  title.textContent = `📅 今日 ${today.getMonth()+1}/${today.getDate()} (${'日月火水木金土'[today.getDay()]})`;
+
+  const todays = state.schedules
+    .filter(s => s['開始日時'] && s['開始日時'].substring(0,10) === state.todayStr)
+    .sort((a,b) => (a['開始日時'] || '').localeCompare(b['開始日時'] || ''));
+
+  if (todays.length === 0) {
+    list.innerHTML = '<div style="color:#888;font-size:13px;padding:8px">本日の予定はありません</div>';
+    return;
+  }
+
+  list.innerHTML = todays.map(s => {
+    const time = s['開始日時'] ? s['開始日時'].substring(11, 16) : '--:--';
+    const wt = s['作業区分'] || 'その他';
+    const cancelled = String(s['状態'] || '').trim() === 'キャンセル';
+    const label = [s['車両名'], s['メモ']].filter(Boolean).join(' / ') || wt;
+    return `<div class="list-item workType-${escapeHtml(wt)}${cancelled ? ' cancelled' : ''}" data-id="${escapeHtml(s['予定ID'])}">
+      <span class="time">${escapeHtml(time)}</span>
+      <span>${escapeHtml(label)}</span>
+    </div>`;
+  }).join('');
+
+  list.querySelectorAll('.list-item').forEach(el => {
+    el.addEventListener('click', () => openCalDetail(el.dataset.id));
+  });
+}
+
+// ====== Data loading (DEMO: ローカルモック・バックエンド無し) ======
+// デモ法人「デモ建設株式会社」の社用車3台に関する予定。日付は「今日」基準で自動生成するので、
+// いつ開いても常に"今っぽい"予定が並ぶ。営業デモ中に追加/編集/削除しても、リロードで元に戻る。
+const DEMO_VEHICLES = [
+  { '車両ID': 'DEMO_V001', '車両名': 'ハイエース バン',     'ナンバー': '名古屋 300 あ 12-34' },
+  { '車両ID': 'DEMO_V002', '車両名': '軽トラック キャリイ', 'ナンバー': '名古屋 500 か 56-78' },
+  { '車両ID': 'DEMO_V003', '車両名': 'ダンプ キャンター',   'ナンバー': '名古屋 330 さ 90-12' }
+];
+const DEMO_STAFFS = [
+  { '氏名': '現場 太郎', 'LINE_ID': 'DEMO_S001' },
+  { '氏名': '工務 花子', 'LINE_ID': 'DEMO_S002' },
+  { '氏名': '営業 次郎', 'LINE_ID': 'DEMO_S003' }
+];
+
+function demoDateTime_(offsetDays, hhmm) {
+  const d = new Date();
+  d.setDate(d.getDate() + offsetDays);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return y + '-' + m + '-' + day + ' ' + hhmm;
+}
+
+let DEMO_SEQ = 100;
+function demoSched_(offsetDays, hhmm, wt, st, vehicleName, staff, place, memo) {
+  const v = DEMO_VEHICLES.find(x => x['車両名'] === vehicleName) || {};
+  return {
+    '予定ID': 'DEMO_SCH_' + (++DEMO_SEQ),
+    '開始日時': demoDateTime_(offsetDays, hhmm),
+    '作業区分': wt,
+    '状態': st,
+    '車両名': vehicleName || '',
+    'ナンバー': v['ナンバー'] || '',
+    '車両ID': v['車両ID'] || '',
+    '担当スタッフ': staff || '',
+    '場所・行先': place || '',
+    'メモ': memo || '',
+    'ソース': 'デモデータ'
+  };
+}
+
+// 今日基準のデモ予定（過去=完了 / 直近=予約 / 1件キャンセル例）
+let DEMO_SCHEDULES = [
+  demoSched_(-5, '10:00', '整備修理', '完了',     'ハイエース バン',     '現場 太郎', '出光オートサービス', 'エンジンオイル交換'),
+  demoSched_(-2, '14:00', '顧客対応', '完了',     '',                     '営業 次郎', '○○邸 新築現場',      '進捗確認・お客様立会い'),
+  demoSched_(0,  '09:00', '整備修理', '予約',     '軽トラック キャリイ', '工務 花子', '自社ガレージ',        'タイヤローテーション'),
+  demoSched_(0,  '13:30', '顧客対応', '予約',     '',                     '営業 次郎', '△△ビル 改修現場',    '定例打合せ'),
+  demoSched_(2,  '10:30', '加盟外注', '予約',     'ハイエース バン',     '現場 太郎', '板金センター',        '小キズ補修の引取り'),
+  demoSched_(3,  '08:30', 'その他',   'キャンセル', 'ダンプ キャンター',  '現場 太郎', '—',                   '洗車（雨天中止）'),
+  demoSched_(5,  '11:00', '仕入販売', '予約',     '',                     '営業 次郎', '中古車オークション',  '増車候補の下見'),
+  demoSched_(7,  '09:30', '整備修理', '予約',     'ダンプ キャンター',   '現場 太郎', '指定工場',            '★車検（満了間近）'),
+  demoSched_(9,  '15:00', '顧客対応', '予約',     '',                     '工務 花子', '市役所',              '建築確認の打合せ'),
+  demoSched_(12, '10:00', '加盟外注', '予約',     '軽トラック キャリイ', '工務 花子', 'タイヤ館',            'スタッドレス交換'),
+  demoSched_(14, '13:00', 'その他',   '予約',     '軽トラック キャリイ', '営業 次郎', '保険代理店',          '★自動車保険 更新手続き'),
+  demoSched_(16, '09:00', '整備修理', '予約',     'ハイエース バン',     '現場 太郎', 'ディーラー',          '12ヶ月法定点検'),
+  demoSched_(20, '14:30', '顧客対応', '予約',     '',                     '営業 次郎', '□□様 ご自宅',        '見積りご説明')
+];
+
+// 本番の postToGas と同じシグネチャ・戻り値形式のローカルモック（fetch しない）
+async function postToGas(action, body) {
+  body = body || {};
+  switch (action) {
+    case 'schedule_list': {
+      let rows = DEMO_SCHEDULES.slice();
+      if (body.excludeCancelled) rows = rows.filter(s => String(s['状態']).trim() !== 'キャンセル');
+      return { status: 'ok', rows };
+    }
+    case 'vehicle_list': return { status: 'ok', rows: DEMO_VEHICLES.slice() };
+    case 'staff_list':   return { status: 'ok', rows: DEMO_STAFFS.slice() };
+    case 'schedule_add':
+    case 'schedule_update': {
+      const ts = String(body.time_start || '');
+      const row = {
+        '予定ID': body.id || ('DEMO_SCH_' + (++DEMO_SEQ)),
+        '開始日時': ts ? (ts.substring(0, 10) + ' ' + ts.substring(11, 16)) : demoDateTime_(0, '09:00'),
+        '作業区分': body.workType || 'その他',
+        '状態': body.status || '予約',
+        '車両名': body.vehicleName || '',
+        'ナンバー': body.vehiclePlate || '',
+        '車両ID': body.vehicleId || '',
+        '担当スタッフ': body.staffName || '',
+        '担当LINE_ID': body.staffLineId || '',
+        '場所・行先': body.place || '',
+        'メモ': body.memo || '',
+        'ソース': body.source || 'Web'
+      };
+      const i = body.id ? DEMO_SCHEDULES.findIndex(s => s['予定ID'] === body.id) : -1;
+      if (i >= 0) DEMO_SCHEDULES[i] = row; else DEMO_SCHEDULES.push(row);
+      return { status: 'ok', id: row['予定ID'] };
+    }
+    case 'schedule_delete': {
+      const i = DEMO_SCHEDULES.findIndex(s => s['予定ID'] === body.id);
+      if (i >= 0) DEMO_SCHEDULES[i]['状態'] = 'キャンセル';
+      return { status: 'ok' };
+    }
+    default:
+      return { status: 'ok' };
+  }
+}
+
+function hideAppLoading() {
+  const el = document.getElementById('app-loading');
+  if (el) el.classList.add('hidden');
+}
+
+async function loadData() {
+  let token = localStorage.getItem('SCHEDULE_TOKEN');
+  if (!token) {
+    token = prompt('初回のみ: SCHEDULE_TOKEN を入力してください');
+    if (!token) {
+      hideAppLoading();
+      alert('SCHEDULE_TOKEN が未入力です。\n更新ボタンから再度入力してください。');
+      return;
+    }
+  }
+  localStorage.setItem('SCHEDULE_TOKEN', token);
+
+  try {
+    const [sch, veh, sta] = await Promise.all([
+      postToGas('schedule_list', { token, excludeCancelled: false }),
+      postToGas('vehicle_list', { token }),
+      postToGas('staff_list', { token }),
+    ]);
+    state.schedules = sch.rows || [];
+    state.vehicles  = veh.rows || [];
+    state.staffs    = sta.rows || [];
+    renderCalendar();
+    renderTodayList();
+    populateStaffSelect();
+    populateVehicleSelect();
+  } catch (err) {
+    alert('データ取得に失敗: ' + err.message);
+  } finally {
+    hideAppLoading();
+  }
+}
+
+// ====== Init ======
+function init() {
+  const today = new Date();
+  state.todayStr = toDateStr(today);
+
+  // データ取得を待たずに先にカレンダーを描画 (Bug 2 修正: 月切替を押さなくても表示される)
+  renderCalendar();
+  renderTodayList();
+
+  // セーフティネット: 8 秒で必ずローディングを消す (API 失敗や iOS prompt 抑制で永久に消えない事故防止)
+  setTimeout(hideAppLoading, 8000);
+
+  document.getElementById('refresh-btn').addEventListener('click', loadData);
+
+  // 日別モーダルのボタン
+  document.getElementById('cal-day-close').addEventListener('click', closeCalDay);
+  document.getElementById('cal-day-add').addEventListener('click', () => {
+    const d = state.selectedCalDate;
+    closeCalDay();
+    openAddModal(d);
+  });
+  // モーダル背景タップで閉じる (currentTarget で完全に背景のみ判定)
+  document.getElementById('cal-day-modal').addEventListener('click', (e) => {
+    if (e.target === e.currentTarget) closeCalDay();
+  });
+
+  // 詳細フルスクリーンのボタン
+  document.getElementById('cal-detail-back').addEventListener('click', closeCalDetail);
+  document.getElementById('cal-detail-edit').addEventListener('click', () => {
+    const id = state.selectedDetailId;
+    closeCalDetail();
+    closeCalDay();
+    if (id) openEditModal(id);
+  });
+  document.getElementById('cal-detail-delete').addEventListener('click', async () => {
+    const id = state.selectedDetailId;
+    if (!id) return;
+    if (!confirm('この予定をキャンセル状態にしますか？\n(履歴は保持されます)')) return;
+    try {
+      const token = localStorage.getItem('SCHEDULE_TOKEN');
+      await postToGas('schedule_delete', { token, id });
+      hapticSuccess();
+      closeCalDetail();
+      await loadData();
+      // 日別モーダルが開いていれば再描画
+      if (state.selectedCalDate) renderCalDay();
+    } catch (err) {
+      alert('削除失敗: ' + err.message);
+    }
+  });
+
+  // ESC キーで詳細を閉じる
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    if (document.getElementById('cal-detail-modal').classList.contains('active')) closeCalDetail();
+    else if (document.getElementById('cal-day-modal').classList.contains('active')) closeCalDay();
+  });
+
+  initCalSwipe();
+  loadData();
+}
+
+init();
+
+// ====== Modal open/close ======
+function openAddModal(presetDate) {
+  // 日別モーダル・詳細フルスクリーンが残っていれば必ず閉じる (state 不整合防止)
+  closeCalDetail();
+  closeCalDay();
+  document.getElementById('modal-title').textContent = '予定を追加';
+  document.getElementById('delete-btn').style.display = 'none';
+  document.getElementById('status-field').style.display = 'none';
+
+  state.selectedScheduleId = null;
+  // 全フィールドを必ずリセット (前回の追加・編集による持ち越しを防ぐ)
+  document.getElementById('form-date').value = presetDate || state.todayStr;
+  document.getElementById('form-time-start').value = '09:00';
+  document.getElementById('form-place').value = '';
+  document.getElementById('form-memo').value = '';
+  document.getElementById('form-worktype').value = '';
+  document.getElementById('form-status').value = '予約';
+  document.getElementById('form-staff').value = '';
+  document.getElementById('form-vehicle').value = '';
+
+  document.querySelectorAll('#worktype-chips .chip').forEach(c => c.classList.remove('selected'));
+  document.querySelectorAll('#status-chips .chip').forEach(c => c.classList.remove('selected'));
+  document.querySelector('#status-chips .chip[data-status="予約"]').classList.add('selected');
+
+  applyWorkTypeLock();
+  document.getElementById('schedule-modal-bg').classList.add('active');
+}
+
+function openEditModal(id) {
+  const s = state.schedules.find(x => x['予定ID'] === id);
+  if (!s) return;
+  // 日別モーダル・詳細フルスクリーンが残っていれば必ず閉じる (state 不整合防止)
+  closeCalDetail();
+  closeCalDay();
+  state.selectedScheduleId = id;
+
+  document.getElementById('modal-title').textContent = '予定を編集';
+  document.getElementById('delete-btn').style.display = 'block';
+  document.getElementById('status-field').style.display = 'block';
+
+  document.getElementById('form-date').value = s['開始日時'] ? s['開始日時'].substring(0,10) : '';
+  document.getElementById('form-time-start').value = s['開始日時'] ? s['開始日時'].substring(11,16) : '09:00';
+  document.getElementById('form-place').value = s['場所・行先'] || '';
+  document.getElementById('form-memo').value = s['メモ'] || '';
+
+  const wt = s['作業区分'] || '';
+  document.getElementById('form-worktype').value = wt;
+  document.querySelectorAll('#worktype-chips .chip').forEach(c => c.classList.toggle('selected', c.dataset.worktype === wt));
+
+  const st = s['状態'] || '予約';
+  document.getElementById('form-status').value = st;
+  document.querySelectorAll('#status-chips .chip').forEach(c => c.classList.toggle('selected', c.dataset.status === st));
+
+  document.getElementById('form-staff').value = s['担当LINE_ID'] || s['担当スタッフ'] || '';
+  document.getElementById('form-vehicle').value = s['車両ID'] || '';
+
+  applyWorkTypeLock();
+  document.getElementById('schedule-modal-bg').classList.add('active');
+}
+
+function closeModal() {
+  document.getElementById('schedule-modal-bg').classList.remove('active');
+}
+
+// ====== Worktype gate ======
+function applyWorkTypeLock() {
+  const wt = document.getElementById('form-worktype').value;
+  const locked = document.getElementById('locked-fields');
+  const submitBtn = document.getElementById('submit-btn');
+  if (!wt) {
+    locked.classList.add('locked');
+    submitBtn.disabled = true;
+    submitBtn.style.opacity = '0.45';
+  } else {
+    locked.classList.remove('locked');
+    submitBtn.disabled = false;
+    submitBtn.style.opacity = '';
+  }
+}
+
+document.querySelectorAll('#worktype-chips .chip').forEach(chip => {
+  chip.addEventListener('click', () => {
+    document.querySelectorAll('#worktype-chips .chip').forEach(c => c.classList.remove('selected'));
+    chip.classList.add('selected');
+    document.getElementById('form-worktype').value = chip.dataset.worktype;
+    applyWorkTypeLock();
+  });
+});
+
+document.querySelectorAll('#status-chips .chip').forEach(chip => {
+  chip.addEventListener('click', () => {
+    document.querySelectorAll('#status-chips .chip').forEach(c => c.classList.remove('selected'));
+    chip.classList.add('selected');
+    document.getElementById('form-status').value = chip.dataset.status;
+  });
+});
+
+document.getElementById('open-add-modal').addEventListener('click', openAddModal);
+document.getElementById('cancel-btn').addEventListener('click', closeModal);
+
+// ====== Staff dropdown ======
+// 有効フラグ正規化 (TRUE/true/1/'1' のみ有効、それ以外はすべて無効扱い)
+function _isActiveFlag_(v) {
+  if (v === true || v === 1) return true;
+  if (v === false || v === 0 || v === null || v === undefined || v === '') return false;
+  const s = String(v).trim().toUpperCase();
+  return s === 'TRUE' || s === '1' || s === 'YES';
+}
+
+function populateStaffSelect() {
+  const sel = document.getElementById('form-staff');
+  sel.innerHTML = '<option value="">（選択してください）</option>' +
+    state.staffs
+      .filter(s => _isActiveFlag_(s['有効フラグ']))
+      .map(s => `<option value="${escapeHtml(s['LINE_ID'] || s['氏名'])}">${escapeHtml(s['氏名'])}</option>`)
+      .join('');
+}
+
+// ====== Vehicle dropdown (最近使った順) ======
+function populateVehicleSelect() {
+  const sel = document.getElementById('form-vehicle');
+  const lastUsed = {};
+  state.schedules.forEach(s => {
+    const vid = s['車両ID'];
+    if (!vid) return;
+    if (!lastUsed[vid] || (s['開始日時'] || '') > lastUsed[vid]) {
+      lastUsed[vid] = s['開始日時'] || '';
+    }
+  });
+  const sorted = state.vehicles
+    .filter(v => v['状態'] !== '売却済' && v['状態'] !== '廃車')
+    .sort((a, b) => {
+      const d = (lastUsed[b['車両ID']] || '').localeCompare(lastUsed[a['車両ID']] || '');
+      if (d !== 0) return d;
+      return (a['車両名'] || '').localeCompare(b['車両名'] || '');
+    });
+  sel.innerHTML = '<option value="">（選択してください）</option>' +
+    sorted.map(v => {
+      const recent = lastUsed[v['車両ID']] ? ' ★' : '';
+      return `<option value="${escapeHtml(v['車両ID'])}" data-name="${escapeHtml(v['車両名'])}" data-plate="${escapeHtml(v['ナンバー'])}">${escapeHtml(v['車両名'])}${recent}</option>`;
+    }).join('');
+}
+
+// ====== Conflict detection ======
+// 同じ車両 + 同じ日 + 開始時刻が ±1 時間以内 (≒ 重複疑い) のものを返す。
+// Phase 1 では終了時刻が未入力前提なので、開始時刻間隔 < 60 分なら重複扱い。
+function detectVehicleConflicts(vehicleId, dateStr, timeStart, excludeId) {
+  if (!vehicleId || !dateStr) return [];
+  const targetMin = _hhmmToMinutes_(timeStart);
+  const CONFLICT_WINDOW_MIN = 60; // 60 分以内の開始時刻は重複と判定
+  return state.schedules.filter(s => {
+    if (s['車両ID'] !== vehicleId) return false;
+    if (s['予定ID'] === excludeId) return false;
+    if (String(s['状態'] || '').trim() === 'キャンセル') return false;
+    const sdt = String(s['開始日時'] || '');
+    if (sdt.substring(0, 10) !== dateStr) return false;
+    // timeStart 未指定 (新規追加で時刻未入力) なら同日であれば候補とする
+    if (targetMin == null) return true;
+    const sMin = _hhmmToMinutes_(sdt.substring(11, 16));
+    if (sMin == null) return true; // 比較不可能なら安全側 (重複あり扱い)
+    return Math.abs(sMin - targetMin) < CONFLICT_WINDOW_MIN;
+  });
+}
+
+function _hhmmToMinutes_(hhmm) {
+  const m = /^(\d{2}):(\d{2})/.exec(String(hhmm || ''));
+  if (!m) return null;
+  return Number(m[1]) * 60 + Number(m[2]);
+}
+
+// ====== Submit ======
+async function submitSchedule() {
+  const wt = document.getElementById('form-worktype').value;
+  if (!wt) { alert('作業区分を選択してください'); return; }
+
+  const date = document.getElementById('form-date').value;
+  const time = document.getElementById('form-time-start').value;
+  if (!date || !time) { alert('日付と時刻を入力してください'); return; }
+
+  const vehicleSel = document.getElementById('form-vehicle');
+  const vehicleId = vehicleSel.value;
+  const vehicleName = vehicleSel.selectedOptions[0]?.dataset.name || '';
+  const vehiclePlate = vehicleSel.selectedOptions[0]?.dataset.plate || '';
+
+  const conflicts = detectVehicleConflicts(vehicleId, date, time, state.selectedScheduleId);
+  if (conflicts.length > 0) {
+    const lines = conflicts.map(c => `・${c['開始日時']?.substring(11,16) || ''} ${c['担当スタッフ'] || ''}`).join('\n');
+    if (!confirm(`同日に同じ車両で他の予定があります:\n${lines}\nそれでも登録しますか？`)) return;
+  }
+
+  const staffSel = document.getElementById('form-staff');
+  const staffName = staffSel.selectedOptions[0]?.textContent || '';
+  const staffLineId = staffSel.value;
+
+  const token = localStorage.getItem('SCHEDULE_TOKEN');
+  const body = {
+    token,
+    time_start: `${date}T${time}:00+09:00`,
+    staffName, staffLineId,
+    workType: wt,
+    vehicleId, vehicleName, vehiclePlate,
+    place: document.getElementById('form-place').value,
+    memo: document.getElementById('form-memo').value,
+    status: document.getElementById('form-status').value,
+    source: 'Web',
+    updatedBy: staffName || 'Web'
+  };
+
+  const btn = document.getElementById('submit-btn');
+  btn.disabled = true;
+  btn.textContent = '保存中...';
+  try {
+    if (state.selectedScheduleId) {
+      await postToGas('schedule_update', Object.assign({ id: state.selectedScheduleId }, body));
+    } else {
+      await postToGas('schedule_add', body);
+    }
+    closeModal();
+    await loadData();
+  } catch (err) {
+    alert('保存に失敗: ' + err.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '保存';
+  }
+}
+
+// ====== Delete ======
+async function deleteSchedule() {
+  if (!state.selectedScheduleId) return;
+  if (!confirm('この予定をキャンセル状態にします。よろしいですか？')) return;
+
+  const token = localStorage.getItem('SCHEDULE_TOKEN');
+  try {
+    await postToGas('schedule_delete', { token, id: state.selectedScheduleId, updatedBy: 'Web' });
+    closeModal();
+    await loadData();
+  } catch (err) {
+    alert('削除に失敗: ' + err.message);
+  }
+}
+
+document.getElementById('submit-btn').addEventListener('click', submitSchedule);
+document.getElementById('delete-btn').addEventListener('click', deleteSchedule);
+
+// ====== Haptic ======
+function hapticTap() { try { navigator.vibrate?.(8); } catch (_) {} }
+function hapticSuccess() { try { navigator.vibrate?.([10,40,15]); } catch (_) {} }
+
+// ====== Pull to refresh (3状態 + 視覚インジケーター) ======
+let ptrStartY = null;
+let ptrStartX = null;
+let ptrTriggered = false;  // 80px 超えたか
+let ptrHapticFired = false; // 触覚は 80 超え瞬間に 1 回だけ
+const ptrIndicator = document.getElementById('ptr-indicator');
+
+function _ptrSetIndicator(text, show) {
+  if (!ptrIndicator) return;
+  ptrIndicator.textContent = text;
+  ptrIndicator.classList.toggle('show', show);
+}
+
+document.addEventListener('touchstart', e => {
+  if (window.scrollY > 0) { ptrStartY = null; return; }
+  // モーダル・詳細フルスクリーン open 中は PTR を完全に無効化
+  if (document.querySelector('.modal-bg.active')) { ptrStartY = null; return; }
+  if (document.querySelector('.detail-fullscreen.active')) { ptrStartY = null; return; }
+  if (e.touches.length !== 1) { ptrStartY = null; return; }
+  ptrStartY = e.touches[0].clientY;
+  ptrStartX = e.touches[0].clientX;
+  ptrTriggered = false;
+  ptrHapticFired = false;
+}, { passive: true });
+
+document.addEventListener('touchmove', e => {
+  if (ptrStartY === null) return;
+  const dy = e.touches[0].clientY - ptrStartY;
+  const dx = e.touches[0].clientX - ptrStartX;
+  // 横方向に大きく動いた場合 (= 横スワイプ) は PTR を取り消す
+  if (Math.abs(dx) > Math.abs(dy) * 0.8) {
+    ptrStartY = null;
+    _ptrSetIndicator('↓ 引き下げて更新', false);
+    return;
+  }
+  // 3 状態のインジケーター切替
+  if (dy > 80) {
+    if (!ptrTriggered) {
+      ptrTriggered = true;
+      if (!ptrHapticFired) { hapticTap(); ptrHapticFired = true; }
+    }
+    _ptrSetIndicator('✓ 離して更新', true);
+  } else if (dy > 30) {
+    ptrTriggered = false;
+    _ptrSetIndicator('↓ 引き下げて更新', true);
+  } else {
+    ptrTriggered = false;
+    _ptrSetIndicator('↓ 引き下げて更新', false);
+  }
+}, { passive: true });
+
+document.addEventListener('touchend', () => {
+  if (ptrStartY === null) return;
+  if (ptrTriggered) {
+    _ptrSetIndicator('🔄 更新中…', true);
+    hapticSuccess();
+    Promise.resolve(loadData()).finally(() => {
+      setTimeout(() => _ptrSetIndicator('↓ 引き下げて更新', false), 500);
+    });
+  } else {
+    _ptrSetIndicator('↓ 引き下げて更新', false);
+  }
+  ptrStartY = null;
+  ptrTriggered = false;
+  ptrHapticFired = false;
+}, { passive: true });
+
+// ====== Install banner ======
+let deferredPrompt = null;
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  deferredPrompt = e;
+  if (!localStorage.getItem('gr-car-install-banner-dismissed-v1')) {
+    document.getElementById('install-banner').classList.add('active');
+  }
+});
+
+document.getElementById('install-dismiss').addEventListener('click', () => {
+  document.getElementById('install-banner').classList.remove('active');
+  localStorage.setItem('gr-car-install-banner-dismissed-v1', '1');
+});
+
+document.getElementById('install-accept').addEventListener('click', async () => {
+  if (deferredPrompt) {
+    deferredPrompt.prompt();
+    await deferredPrompt.userChoice;
+    deferredPrompt = null;
+  }
+  document.getElementById('install-banner').classList.remove('active');
+  localStorage.setItem('gr-car-install-banner-dismissed-v1', '1');
+});
+</script>
+</body>
+</html>
